@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spam Classifier</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .spam-result {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-5xl font-bold text-gray-800 mb-2">📧 Spam Classifier</h1>
+            <p class="text-gray-600 text-lg">AI-powered email and message spam detection</p>
+        </div>
+
+        <!-- Main Card -->
+        <div class="bg-white rounded-2xl shadow-xl p-8 mb-6">
+            <div class="mb-6">
+                <label for="messageText" class="block text-sm font-semibold text-gray-700 mb-2">
+                    Enter your message:
+                </label>
+                <textarea
+                    id="messageText"
+                    rows="6"
+                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none transition-all"
+                    placeholder="Paste or type your message here to check if it's spam..."
+                ></textarea>
+            </div>
+
+            <button
+                id="checkButton"
+                onclick="checkSpam()"
+                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-lg transition-all duration-200 transform hover:scale-105 active:scale-95 shadow-md hover:shadow-lg"
+            >
+                <span id="buttonText">🔍 Check for Spam</span>
+                <span id="loadingSpinner" class="hidden">⏳ Checking...</span>
+            </button>
+        </div>
+
+        <!-- Results Card -->
+        <div id="resultsCard" class="hidden bg-white rounded-2xl shadow-xl p-8 spam-result">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">Result</h2>
+            
+            <div id="resultContent">
+                <!-- Result will be displayed here -->
+            </div>
+        </div>
+
+        <!-- Error Card -->
+        <div id="errorCard" class="hidden bg-red-50 border-l-4 border-red-500 rounded-lg p-4 mb-6">
+            <div class="flex">
+                <div class="flex-shrink-0">
+                    <span class="text-red-500 text-xl">⚠️</span>
+                </div>
+                <div class="ml-3">
+                    <p id="errorMessage" class="text-sm text-red-700"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Info Section -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 mt-6">
+            <h3 class="text-xl font-semibold text-gray-800 mb-3">ℹ️ How it works</h3>
+            <ul class="space-y-2 text-gray-600">
+                <li class="flex items-start">
+                    <span class="text-indigo-600 mr-2">•</span>
+                    <span>Uses Naive Bayes machine learning algorithm trained on SMS Spam Collection dataset</span>
+                </li>
+                <li class="flex items-start">
+                    <span class="text-indigo-600 mr-2">•</span>
+                    <span>Analyzes text patterns and features to detect spam messages</span>
+                </li>
+                <li class="flex items-start">
+                    <span class="text-indigo-600 mr-2">•</span>
+                    <span>Provides confidence score indicating prediction certainty</span>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        async function checkSpam() {
+            const textarea = document.getElementById('messageText');
+            const button = document.getElementById('checkButton');
+            const buttonText = document.getElementById('buttonText');
+            const loadingSpinner = document.getElementById('loadingSpinner');
+            const resultsCard = document.getElementById('resultsCard');
+            const errorCard = document.getElementById('errorCard');
+            const resultContent = document.getElementById('resultContent');
+            
+            const text = textarea.value.trim();
+            
+            // Validate input
+            if (!text) {
+                showError('Please enter a message to check.');
+                return;
+            }
+            
+            // Hide previous results and errors
+            resultsCard.classList.add('hidden');
+            errorCard.classList.add('hidden');
+            
+            // Show loading state
+            button.disabled = true;
+            buttonText.classList.add('hidden');
+            loadingSpinner.classList.remove('hidden');
+            button.classList.add('opacity-75', 'cursor-not-allowed');
+            
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ text: text })
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'An error occurred');
+                }
+                
+                // Display results
+                displayResults(data);
+                
+            } catch (error) {
+                showError(error.message || 'Failed to check spam. Please try again.');
+            } finally {
+                // Reset button state
+                button.disabled = false;
+                buttonText.classList.remove('hidden');
+                loadingSpinner.classList.add('hidden');
+                button.classList.remove('opacity-75', 'cursor-not-allowed');
+            }
+        }
+        
+        function displayResults(data) {
+            const resultsCard = document.getElementById('resultsCard');
+            const resultContent = document.getElementById('resultContent');
+            
+            const isSpam = data.prediction === 'Spam';
+            const confidence = (data.confidence * 100).toFixed(2);
+            
+            // Determine color scheme based on prediction
+            const bgColor = isSpam ? 'bg-red-50' : 'bg-green-50';
+            const borderColor = isSpam ? 'border-red-500' : 'border-green-500';
+            const textColor = isSpam ? 'text-red-800' : 'text-green-800';
+            const icon = isSpam ? '🚫' : '✅';
+            const emoji = isSpam ? '⚠️' : '✓';
+            
+            resultContent.innerHTML = `
+                <div class="${bgColor} border-l-4 ${borderColor} rounded-lg p-6">
+                    <div class="flex items-center mb-4">
+                        <span class="text-4xl mr-3">${icon}</span>
+                        <div>
+                            <h3 class="text-2xl font-bold ${textColor}">${data.prediction}</h3>
+                            <p class="text-gray-600 text-sm">Confidence: ${confidence}%</p>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <div class="bg-white rounded-lg p-4">
+                            <p class="text-sm font-semibold text-gray-700 mb-2">Message:</p>
+                            <p class="text-gray-600 text-sm">${escapeHtml(data.text)}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 flex items-center">
+                        <div class="flex-1 bg-gray-200 rounded-full h-2.5 mr-2">
+                            <div 
+                                class="${isSpam ? 'bg-red-500' : 'bg-green-500'} h-2.5 rounded-full transition-all duration-500"
+                                style="width: ${confidence}%"
+                            ></div>
+                        </div>
+                        <span class="text-sm font-semibold ${textColor}">${confidence}%</span>
+                    </div>
+                </div>
+            `;
+            
+            resultsCard.classList.remove('hidden');
+            
+            // Scroll to results
+            resultsCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        
+        function showError(message) {
+            const errorCard = document.getElementById('errorCard');
+            const errorMessage = document.getElementById('errorMessage');
+            
+            errorMessage.textContent = message;
+            errorCard.classList.remove('hidden');
+            
+            // Scroll to error
+            errorCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Allow Enter key to submit (Ctrl+Enter or Cmd+Enter)
+        document.getElementById('messageText').addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                checkSpam();
+            }
+        });
+    </script>
+</body>
+</html>
+
